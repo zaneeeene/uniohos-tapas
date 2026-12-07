@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "target": {
+    "device": "tapas",
+    "product": "UniOHOS/OpenHarmony adaptation",
+    "milestone": "stage-0-not-booted",
+    "kernel_track": "android13-5.15 stock-module compatibility baseline"
+  },
+  "sources": {
+    "builder": {
+      "url": "https://github.com/UniOHOS/builder.git",
+      "commit": "0119dad6589e49d2a04aca4e7c16fba8c89c8715",
+      "description": "Upstream recipe validator and synthesis planner; does not assemble an OS"
+    },
+    "gki_sdk": {
+      "url": "https://github.com/UniOHOS/gki-sdk.git",
+      "commit": "4555a304ea7572f98d59a7dd97efaa635a3377bb",
+      "description": "Upstream offline ABI and device-tree inspection tools"
+    },
+    "core": {
+      "url": "https://github.com/UniOHOS/core.git",
+      "commit": "0e96be22c1bab5f015330e7d2b2b150db4a85f01",
+      "description": "Runtime adaptation reference; not tested on tapas"
+    },
+    "kernel": {
+      "url": "https://github.com/SM6225-Android-Playground/kernel_common-android13-5.15-lts.git",
+      "commit": "7770b42210590781e12160fcb0375ec960cd8bb7",
+      "description": "Community 5.15 GKI baseline for stock SM6225 module ABI checks; not an OHOS kernel"
+    },
+    "toolchain": {
+      "url": "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86",
+      "commit": "425c8149f17c8d9914bf690b4d5abe45a13fb993",
+      "sparse_paths": ["clang-r450784e"],
+      "description": "AOSP Clang 14.0.7 r450784e requested by the pinned kernel build configuration"
+    },
+    "modules": {
+      "url": "https://github.com/SM6225-Android-Playground/android_device_xiaomi_tapas-kernel.git",
+      "commit": "ebeabf3a8c1158e72e1d7199dd120af4d233af0a",
+      "sparse_paths": ["modules"],
+      "description": "Public community reference modules for offline comparison; not verified against this phone"
+    }
+  }
+}

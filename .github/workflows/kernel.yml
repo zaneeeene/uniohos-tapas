@@ -1,0 +1,63 @@
+name: Tapas 5.15 baseline kernel (manual)
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Configure checks or full baseline compile; neither assembles a boot image
+        required: true
+        default: build
+        type: choice
+        options:
+          - configure
+          - build
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tapas-kernel-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  baseline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    env:
+      JOBS: '2'
+      BUILD_MODE: ${{ inputs.mode }}
+    steps:
+      - name: Check out port source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Reclaim disposable runner SDK space
+        run: |
+          # Only the ephemeral GitHub runner's unused preinstalled SDKs.
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h .
+
+      - name: Install kernel build dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends \
+            bc bison flex build-essential binutils-aarch64-linux-gnu \
+            binutils-arm-linux-gnueabihf libssl-dev libelf-dev dwarves \
+            libncurses-dev python3 cpio xz-utils lz4 zstd kmod rsync
+
+      - name: Fetch locked source, compiler and module references
+        run: python3 scripts/fetch_sources.py kernel toolchain modules
+
+      - name: Build baseline and check vendor module ABI
+        run: bash scripts/build_kernel.sh "$BUILD_MODE"
+
+      - name: Retain source-built artifacts and diagnostics
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: tapas-5.15-baseline-${{ github.run_id }}-${{ github.run_attempt }}
+          path: dist/kernel-baseline/
+          if-no-files-found: warn
+          retention-days: 1
+          compression-level: 6

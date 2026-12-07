@@ -1,0 +1,40 @@
+{
+  "schema_version": "1.0",
+  "codename": "tapas",
+  "model": "Redmi Note 12 4G",
+  "soc": "qualcomm-sm6225",
+  "engineering_stage": "stage-0",
+  "stage0_not_booted": true,
+  "capability_semantics": "Controls stay disabled until their UniOHOS implementation and target-device runtime are verified. False does not assert that the physical hardware lacks a feature.",
+  "controls": {
+    "charge_bypass_80pct": false,
+    "ltpo_adaptive_refresh": [],
+    "smart_aod_1hz_pixel_shift": false,
+    "dp_alt_mode_4k60": false,
+    "hald8_color_classic_film_lut": {
+      "supported": false,
+      "styles": []
+    },
+    "anco_container": false
+  },
+  "runtime_verified": {
+    "boot": false,
+    "kernel_module_abi": false,
+    "display": false,
+    "gpu": false,
+    "touch": false,
+    "storage": false,
+    "usb": false,
+    "wifi": false,
+    "bluetooth": false,
+    "audio": false,
+    "camera": false,
+    "cellular": false,
+    "gnss": false,
+    "sensors": false,
+    "fingerprint": false,
+    "charging": false,
+    "selinux": false,
+    "suspend_resume": false
+  }
+}

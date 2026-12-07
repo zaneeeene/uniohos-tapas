@@ -1,0 +1,10 @@
+upstream/
+out/
+dist/
+local/
+__pycache__/
+*.pyc
+*.img
+*.ko
+*.zip
+*.tar*

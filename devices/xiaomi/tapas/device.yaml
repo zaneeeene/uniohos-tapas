@@ -1,0 +1,128 @@
+# SPDX-License-Identifier: Apache-2.0
+# Stage-0 development recipe; this does not describe a booted UniOHOS system.
+# Required upstream schema fields describe proposed settings where noted.
+schema_version: "1.0"
+
+device:
+  vendor: "Xiaomi"
+  model: "Redmi Note 12 4G"
+  codename: "tapas"
+  form_factor: "phone"
+  arch: "arm64"
+
+soc:
+  family: "qualcomm-sm6225"
+  cpu_clusters: "4x Cortex-A73 + 4x Cortex-A53"
+  # Local profile only; no upstream UniOHOS SM6225 BSP is registered.
+  bsp_repo: "local:devices/xiaomi/tapas"
+  bsp_profile: "xiaomi/tapas"
+  kernel_repo: "SM6225-Android-Playground/kernel_common-android13-5.15-lts"
+
+compatibility:
+  core_min_version: "0.1.0"
+  builder_min_version: "0.1.0"
+
+# The selected work phase, not completion of the upstream Stage-0 exit criteria.
+engineering_stage: "stage-0"
+port_status:
+  stage0_not_booted: true
+  stage0_exit_criteria_met: false
+  kernel_compiled: false
+  kernel_vendor_abi_verified: false
+  system_userspace_available: false
+  openharmony_integration_applied: false
+  device_runtime_verified: false
+  flashable_artifact_available: false
+
+bootloader:
+  official_unlock_required: true
+  ab_slots: true
+  # No target_slot is selected until a separate physical test is authorized.
+
+kernel:
+  # Proposed Android baseline for stock vendor-module ABI investigation only.
+  version: "5.15"
+  branch: "r34"
+  # The schema requires a tag string; this is an exact commit selector, not a tag.
+  tag: "7770b42210590781e12160fcb0375ec960cd8bb7"
+  lz4p_ultra: false
+  custom_kmods: []
+  stock_module_reuse_verified: false
+
+display:
+  # Hardware geometry is known; no UniOHOS display implementation exists yet.
+  driver: "unimplemented-qualcomm-display-hdi"
+  resolution: "1080x2400"
+  max_refresh_hz: 120
+  ltpo: false
+  # Initial logical-density proposal, not a UniOHOS measurement.
+  dpi: 480
+
+gpu:
+  hardware: "Qualcomm Adreno 610"
+  primary_engine: "unimplemented-qualcomm-bionic-bridge"
+  tpidr_el0_trampoline: false
+  # CPU-rendering candidate only; neither Mesa nor the GPU bridge has run.
+  fallback_mesa_driver: "llvmpipe"
+
+sidecar:
+  enabled: false
+  # The current vendor base is Android 13 / API 33; bridges remain unimplemented.
+  bionic_api_level: 33
+  services: []
+
+selinux:
+  # Desired policy properties, not evidence of a compiled/enforced OS policy.
+  target_mode: "enforcing"
+  enforcement_model: "two-stage"
+  two_stage_boot_done: false
+  zero_neverallow: true
+  policy_built: false
+
+power:
+  # Future acceptance target; idle consumption has not been measured.
+  standby_cpu_budget_pct: 1.0
+  standby_measured: false
+  # Charge bypass is omitted because support has not been established.
+
+safety:
+  oled_bri_zero_guard: false
+  # Conditional protection policy, not an inventory of this phone's GPT.
+  untouched_bootchain_partitions:
+    - "gpt"
+    - "abl_a"
+    - "abl_b"
+    - "xbl_a"
+    - "xbl_b"
+    - "xbl_config_a"
+    - "xbl_config_b"
+    - "tz_a"
+    - "tz_b"
+    - "hyp_a"
+    - "hyp_b"
+  ufs_readonly_partitions:
+    - "persist"
+    - "modem_a"
+    - "modem_b"
+    - "modemst1"
+    - "modemst2"
+    - "fsg"
+    - "fsc"
+  partition_names_verified: false
+  phone_writes_enabled: false
+
+byof_inputs:
+  zero_remote_blobs: true
+  # Logical names; a future local inventory must resolve the actual slots.
+  # This list is a requirement, not a claim that dumps have been collected.
+  local_partitions:
+    - "boot"
+    - "init_boot"
+    - "vendor_boot"
+    - "dtbo"
+    - "vendor"
+    - "odm"
+    - "vendor_dlkm"
+    - "system_dlkm"
+    - "vbmeta"
+  inputs_verified: false
