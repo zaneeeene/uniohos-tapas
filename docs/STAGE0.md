@@ -49,6 +49,11 @@ boot image. This component is **not implemented yet**:
    USB functions. A module setting requires its matching loadable artifact;
    a configuration flag alone is insufficient.
 
+`scripts/audit_stage0_config.py` already records the basic configuration
+observations from step 4, distinguishing built-in, module, disabled and unknown
+settings. It does not establish module availability, choose USB functions,
+implement the policy core or give a boot-readiness verdict.
+
 Acceptance at this step means a compiled policy component plus meaningful host
 tests and an offline report tied to exact inputs. It does not mean a bootable
 image. Preparing a minimal runtime, image construction, an actual early console

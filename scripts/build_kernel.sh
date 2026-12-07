@@ -98,6 +98,8 @@ make -C "$task_kernel" O="$task_out" gki_defconfig
 "$task_kernel/scripts/kconfig/merge_config.sh" -m -O "$task_out" "$task_out/.config" "$task_root/kernel/tapas-baseline.config"
 make -C "$task_kernel" O="$task_out" olddefconfig
 cp "$task_out/.config" "$task_dist/kernel.config"
+python3 scripts/audit_stage0_config.py --config "$task_out/.config" \
+    --report "$task_dist/stage0-config-observations.json"
 for task_required in CONFIG_LTO_CLANG_THIN=y CONFIG_CFI_CLANG=y CONFIG_MODVERSIONS=y CONFIG_MODULES=y; do
     if ! grep -qxF "$task_required" "$task_out/.config"; then
         printf 'Required configuration did not survive olddefconfig: %s\n' "$task_required" >&2
