@@ -22,11 +22,15 @@ jobs:
         run: python3 -B scripts/validate.py
       - name: Test the module compatibility gate
         run: python3 -B -m unittest discover -s tests -v
+      - name: Compile and test Stage-0 policies on the host
+        run: python3 -B scripts/test_stage0.py
       - name: Check upstream tool behavior
         run: python3 -B -m unittest discover -s upstream/gki-sdk/tests -v
       - name: Save planning metadata
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: tapas-profile-plan
-          path: out/byof-plan.json
+          path: |
+            out/byof-plan.json
+            out/stage0-host-tests.json
           retention-days: 7

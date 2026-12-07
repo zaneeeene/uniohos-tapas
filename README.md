@@ -14,13 +14,14 @@ it is not an upstream-supported UniOHOS device.
 
 ## Run source checks from Termux or Linux
 
-Requires Python 3.9+ and Git. Small upstream tool checkouts go in ignored
+Requires Python 3.9+, Git and a host C compiler (`cc`, or `CC=clang`). Small upstream tool checkouts go in ignored
 `upstream/`; large kernel/toolchain/module checkouts require explicit requests.
 
 ```sh
 python3 scripts/fetch_sources.py
 python3 -B scripts/validate.py
 python3 -B -m unittest discover -s tests -v
+python3 -B scripts/test_stage0.py
 ```
 
 The profile validator checks schema fields. `out/byof-plan.json` describes
@@ -72,6 +73,9 @@ source edit does not automatically spend a full build's compute quota.
 
 The [Stage-0 source plan](docs/STAGE0.md) records the next small adaptation
 milestone and the upstream assumptions that need changing for Tapas.
+The initial C slot and required-module policies now compile and pass host tests.
+An offline probe checks explicit slot declarations, dependency graphs and basic
+kernel options; it performs no kernel module loading or runtime handoff.
 
 1. Compile the pinned baseline and inspect ABI results; pair a reproducible
    kernel with the exact current vendor/module/DT input set.

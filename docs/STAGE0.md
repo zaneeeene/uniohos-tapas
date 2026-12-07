@@ -31,31 +31,100 @@ is `0x680`, derived from the newer kernel reference. It is not an established
 5.15 Tapas requirement. The local ABI report also remains a symbol-CRC check;
 it does not establish successful module loading or hardware operation.
 
-## Next small source milestone
+## Implemented host policy
 
-Develop a host-testable Tapas early-init policy core before constructing a
-boot image. This component is **not implemented yet**:
+The first policy core is implemented in portable C with no device operations:
 
-1. Parse cmdline/bootconfig slot declarations and reject conflicting or unknown
-   selections without assuming either slot belongs to the port.
-2. Consume an identified Tapas module inventory and load metadata to resolve
-   the required watchdog, storage and USB dependency order. Missing seeds,
-   conflicting providers and dependency cycles must remain explicit failures.
-3. Use an injectable module-loading interface so host tests verify that a
-   required load failure prevents handoff. Exclude recovery/OTA routing,
-   `misc` writes and device deployment commands.
-4. Check the generated 5.15 configuration for the early-init features actually
-   selected: module loading, devtmpfs, proc/sysfs, and ConfigFS with the chosen
-   USB functions. A module setting requires its matching loadable artifact;
-   a configuration flag alone is insufficient.
+- [`slot_policy`](../stage0/slot_policy.h) resolves explicit cmdline and flat
+  bootconfig declarations. It rejects missing, malformed, conflicting and
+  duplicate values and never assigns stock/test ownership to a slot. Input
+  buffers are bounded; nested bootconfig syntax is unsupported and rejected.
+- [`module_policy`](../stage0/module_policy.h) validates a caller-supplied graph
+  and explicit required seeds, then orders their hard dependencies. Missing
+  seeds, invalid indices, cycles and colliding kernel identities fail. An
+  injectable loader stops at the first required failure; no kernel loader or
+  handoff is supplied. Host tests exercise failure propagation with callbacks.
 
-`scripts/audit_stage0_config.py` already records the basic configuration
-observations from step 4, distinguishing built-in, module, disabled and unknown
-settings. It does not establish module availability, choose USB functions,
-implement the policy core or give a boot-readiness verdict.
+The module interface takes plain identities without paths or `.ko` suffixes.
+It detects `-`/`_` name collisions. It validates every supplied graph row, even
+if a row is unreachable from the seeds, before returning a selected order.
+It does not infer firmware, soft dependencies, built-in providers or a complete
+hardware inventory. The public reference's complete 86-module early load list
+is the initial metadata candidate; reducing it or selecting Qualcomm USB
+requirements requires further evidence.
 
-Acceptance at this step means a compiled policy component plus meaningful host
-tests and an offline report tied to exact inputs. It does not mean a bootable
-image. Preparing a minimal runtime, image construction, an actual early console
-and rollback validation are later steps. Any physical test needs a separate
-deliberate device-test request and reviewed restore inputs.
+Run the native tests on Termux or Linux with a C99 compiler:
+
+```sh
+python3 -B scripts/test_stage0.py
+```
+
+The runner compiles both components with strict warnings, runs their C tests,
+and writes source hashes and compiler identity to ignored
+`out/stage0-host-tests.json`. CI also runs the Python integration tests against
+the compiled C policy. Passing these tests establishes host policy behavior.
+
+## Offline probe
+
+[`scripts/probe_stage0.py`](../scripts/probe_stage0.py) compiles private source
+snapshots and checks explicitly supplied files. Its JSON report contains hashes
+of cmdline, bootconfig, module manifest and configuration inputs, plus the
+compiled source hashes. It records recognized slot declarations without copying
+raw command-line or bootconfig contents into the report.
+
+The manifest format is a declared graph, for example this **synthetic fixture**:
+
+```json
+{
+  "schema_version": 1,
+  "description": "Synthetic example, not Tapas hardware metadata",
+  "modules": [
+    {"name": "fake_bus", "dependencies": []},
+    {"name": "fake_storage", "dependencies": ["fake_bus"]}
+  ],
+  "required": ["fake_storage"]
+}
+```
+
+Prepare reviewed input files in ignored `local/`, then run:
+
+```sh
+python3 -B scripts/probe_stage0.py \
+  --cmdline local/cmdline.txt --bootconfig local/bootconfig.txt \
+  --manifest local/module-policy.json \
+  --kernel-config local/build-47773862336/kernel.config \
+  --report out/stage0-probe.json
+```
+
+Exit 0 means the supplied policy inputs were accepted; exit 2 means blocked or
+invalid inputs. Neither result loads modules or permits a runtime handoff.
+Do not substitute an invented slot when a declaration cannot be read.
+
+The probe currently requires built-in `CONFIG_MODULES`, `CONFIG_DEVTMPFS`,
+`CONFIG_PROC_FS` and `CONFIG_SYSFS`. Static device-node provisioning is not
+implemented, so disabled devtmpfs blocks these inputs. The existing baseline
+has devtmpfs disabled and is expected to be blocked. The configuration auditor
+also records ConfigFS and USB candidate options without selecting or implementing
+a gadget, controller or logging channel.
+
+The first local reference probe verified four public load/dependency metadata
+files against the corrected CI selection's hashes. Its 323-row declared graph
+produced an 86-module early order with no graph errors. The overall probe stayed
+blocked: this Termux session could not read `/proc/cmdline` or `/proc/bootconfig`,
+and the compiled baseline has devtmpfs disabled. Empty slot inputs recorded
+that missing evidence; no slot was inferred. This metadata exercise does not
+establish that those reference modules match the current phone.
+
+## Remaining runtime work
+
+The policy is not a PID1 implementation. A consistent current-phone early-module,
+kernel, vendor and DT input set is still required, along with resolution of ABI
+unknowns. A real loader must verify module artifacts and propagate failures,
+establish device nodes, mount order and watchdog handling, and provide a working
+Qualcomm debug channel before any handoff is implemented. Recovery/OTA routing,
+`misc` writes and device deployment commands are absent from this component.
+
+Preparing the minimal runtime, OpenHarmony interface integration, image
+construction, an actual early console and rollback validation remain later
+steps. Any physical test needs a separate deliberate device-test request and
+reviewed restore inputs. No bootable image or physical Stage-0 result is claimed.

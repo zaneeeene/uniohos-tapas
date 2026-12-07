@@ -31,8 +31,12 @@ findings came from 853 duplicate provider pairs and 835 ambiguous references;
 none was a CRC mismatch. The repository contains multiple driver variants.
 The corrected selector uses normal boot load lists and hard dependencies,
 excluding recovery-only modules and the recorded system-module alternatives.
-The separate manual reference ABI workflow can reuse this compiled artifact to
-test that selection without another kernel build.
+The [corrected reference check](https://github.com/zaneeeene/uniohos-tapas/actions/runs/47778795036)
+reused the checksum-verified compiled artifact without another kernel build.
+It parsed **323 selected modules** and matched **18,265 of 18,267 symbol
+references**, with no provider conflicts or CRC mismatches. The remaining two
+references lack import CRCs, so the check exits with **unverifiable** status;
+the workflow failure preserves that incomplete evidence.
 
 An offline scan of this phone's accessible vendor and system module directories
 parsed 238 modules and compared **13,121 CRC references, all matching**. This

@@ -28,6 +28,11 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 def audit(path):
     path = Path(path)
     data = path.read_bytes()
+    return audit_bytes(data, path)
+
+
+def audit_bytes(data, source):
+    """Audit an already acquired snapshot; the source is a provenance label."""
     observations = {}
     for number, line in enumerate(data.decode("utf-8").splitlines(), 1):
         line = line.strip()
@@ -47,7 +52,7 @@ def audit(path):
             value = match[1]
         observations[symbol] = dict(value=value, state=STATES[value], line=number)
     return dict(
-        kind="stage0-config-observations", config=str(path.resolve()),
+        kind="stage0-config-observations", config=str(Path(source).resolve()),
         config_sha256=hashlib.sha256(data).hexdigest(),
         capabilities=[dict(symbol=s, purpose=p, **observations.get(s, dict(
             value=None, state="unknown", line=None))) for s, p in SYMBOLS.items()],
