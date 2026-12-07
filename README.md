@@ -44,9 +44,14 @@ No paid runner, system-image build, auto-flashing or image publication is set up
 The kernel workflow produces an ARM64 `Image`, configuration, symbol table and
 diagnostics. These are an Android baseline, not an integrated UniOHOS kernel.
 The module gate evaluates a *public reference module set*, not a dump verified
-against the running phone. Compatibility failures or ambiguous reference
-providers are retained as failures; a compiled `Image` alone is not readiness
-to flash. Vendor module bytes are never included in this project's artifacts.
+against the running phone. It selects the normal `vendor_ramdisk` and
+`vendor_dlkm` load lists and their hard dependencies. Recovery-only files and
+the explicit `system_dlkm` zram/zsmalloc alternatives remain outside this
+candidate provider set; the selection report records that choice. Soft
+dependencies and runtime loading remain unverified. Compatibility failures or
+ambiguous reference providers are retained as failures; a compiled `Image`
+alone is not readiness to flash. Vendor module bytes are never included in
+this project's artifacts.
 
 Standard hosted disk and RAM are tight: the workflow checks space and bounds
 build parallelism. A full OpenHarmony userspace build remains a separate task.
@@ -54,6 +59,9 @@ GitHub-hosted jobs have a six-hour execution limit. Kernel CI is manual so a
 source edit does not automatically spend a full build's compute quota.
 
 ## Porting order
+
+The [Stage-0 source plan](docs/STAGE0.md) records the next small adaptation
+milestone and the upstream assumptions that need changing for Tapas.
 
 1. Compile the pinned baseline and inspect ABI results; pair a reproducible
    kernel with the exact current vendor/module/DT input set.

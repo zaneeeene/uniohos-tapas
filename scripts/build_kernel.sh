@@ -123,9 +123,22 @@ tar -C "$task_out/installed" --exclude=build --exclude=source -cJf "$task_dist/b
     sha256sum Image Module.symvers System.map kernel.config built-modules.tar.xz > SHA256SUMS
 )
 
+task_stage=reference-module-selection
+python3 scripts/select_reference_modules.py \
+    --root "$task_modules" \
+    --paths "$task_out/reference-modules.txt" \
+    --report "$task_dist/reference-module-selection.json"
 task_stage=vendor-abi
-python3 scripts/check_vendor_abi.py \
-    --symvers "$task_out/Module.symvers" \
-    --modules "$task_modules" \
-    --report "$task_dist/vendor-abi.json"
+python3 - "$task_out/Module.symvers" "$task_dist/reference-module-selection.json" "$task_dist/vendor-abi.json" <<'PY'
+import json, pathlib, sys
+sys.path.insert(0, 'scripts')
+from check_vendor_abi import main
+selection = json.loads(pathlib.Path(sys.argv[2]).read_text())
+if selection.get('status') != 'selected' or not selection.get('selected'):
+    raise SystemExit('No complete reference module selection')
+args = ['--symvers', sys.argv[1], '--report', sys.argv[3]]
+for entry in selection['selected']:
+    args.extend(['--modules', entry['path']])
+raise SystemExit(main(args))
+PY
 task_stage=complete
