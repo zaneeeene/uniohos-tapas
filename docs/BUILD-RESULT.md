@@ -60,5 +60,34 @@ No Qualcomm USB controller or complete gadget setup has been verified.
 
 Next work requires a consistent kernel/vendor/early-module/device-tree input
 set, resolution of the missing ABI evidence, and the [Stage-0 source work](STAGE0.md).
-There is no boot image, OpenHarmony rootfs, working display or deployment result
-in this milestone.
+There is no OpenHarmony rootfs, working display or deployment result in this
+milestone. The kernel now has a local boot-container package, described below.
+
+## Local boot-image package
+
+`dist/boot.img` packages the same compiled kernel as a standard Android boot v4
+container, using the local reference's layout: 4,096-byte alignment, empty
+cmdline and zero boot ramdisk. Its ramdisk and device-specific inputs remain in
+the separate `init_boot.img` and `vendor_boot.img`; they were not merged into
+this container. The reference/current-phone pairing remains unverified.
+
+The image is **100,663,296 bytes (96 MiB)**, matching the reference file size.
+Its SHA-256 is
+`71f25614c6a3dbecf70d1854ce9b0452fe02ed2a1be9485382a8b326580fbca9`.
+`dist/boot.img.sha256` and ignored `dist/boot-packaging.json` record integrity
+and input/tool provenance. The local reproducible recipe is
+`out/boot-packaging/package_boot.py`; it refuses an existing final output.
+
+Packaging used AOSP `platform/system/tools/mkbootimg` at
+`6cb944b82c819b691bc21d8228e155f1db07a446` and installed `avbtool 1.4.0`.
+A fresh unsigned (`NONE`) SHA-256 AVB hash footer replaces the old digest;
+old signature blobs, fingerprint and security-patch properties were not copied.
+The v4 header reports zero boot-signature bytes. No OEM or GKI signature or
+external verified-boot-chain trust is established.
+
+Round-trip extraction recovered the exact kernel SHA-256, and the generated
+header, payload bounds and AVB hash/footer passed offline verification. Hashes
+confirmed the three reference/companion images were unchanged. This is packaging
+evidence only: vendor compatibility, current partition geometry, physical boot
+and UniOHOS/OpenHarmony integration remain unverified. No phone writes occurred.
+The binary and its local metadata remain ignored and are not published in Git.
