@@ -5,6 +5,9 @@ a reproducible Android 13 / Linux 5.15 kernel baseline and an offline check of
 vendor-module compatibility. **No UniOHOS/OpenHarmony system has booted and no
 flashable system is available.** See [hardware status](docs/HARDWARE.md).
 
+The [first kernel baseline compiled successfully](docs/BUILD-RESULT.md).
+Driver compatibility remains unverified, and the complete OS is not built.
+
 This is a separate source project from commercial Huawei HarmonyOS 7 and from
 the Eclipse Oniro distribution. It consumes pinned UniOHOS tools and references;
 it is not an upstream-supported UniOHOS device.
@@ -52,6 +55,13 @@ dependencies and runtime loading remain unverified. Compatibility failures or
 ambiguous reference providers are retained as failures; a compiled `Image`
 alone is not readiness to flash. Vendor module bytes are never included in
 this project's artifacts.
+
+`abi.yml` manually reuses a completed kernel run's artifact to check the selected
+public modules without rebuilding the kernel. It verifies the source lock and
+artifact checksums, fetches only the module reference and publishes diagnostics.
+Unknown CRCs keep the gate unverified. For a local scan that lacks early-boot
+providers, `check_vendor_abi.py --partial-providers` explicitly marks missing
+providers as unknown and prevents a passing verdict.
 
 Standard hosted disk and RAM are tight: the workflow checks space and bounds
 build parallelism. A full OpenHarmony userspace build remains a separate task.

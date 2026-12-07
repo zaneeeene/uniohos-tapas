@@ -8,9 +8,10 @@ and no rollback test has been performed. There is no flashable system here.
 The selected starting point is the Android 13 vendor ABI and a proposed Linux
 5.15 Android kernel baseline. The exact source candidate is
 [`SM6225-Android-Playground/kernel_common-android13-5.15-lts`](https://github.com/SM6225-Android-Playground/kernel_common-android13-5.15-lts/tree/7770b42210590781e12160fcb0375ec960cd8bb7),
-branch `r34`, commit `7770b42210590781e12160fcb0375ec960cd8bb7`. It has not
-been compiled by this workspace or proved compatible with the current vendor
-modules. OpenHarmony kernel integration has not been applied.
+branch `r34`, commit `7770b42210590781e12160fcb0375ec960cd8bb7`. The first
+GitHub Actions run compiled its ARM64 Android baseline successfully; see the
+[build result](BUILD-RESULT.md). Compatibility with the complete current vendor
+set remains unverified. OpenHarmony kernel integration has not been applied.
 
 The device geometry and SoC specifications are corroborated by the
 [public Tapas Android device configuration](https://github.com/AliHasan7671/android_device_xiaomi_tapas/blob/16/README.md).

@@ -259,16 +259,20 @@ class Module:
         return out
 
 
-def check(symvers_path, module_roots):
+def check(symvers_path, module_roots, *, partial_providers=False):
     """Return a complete JSON-serializable report, including failed inputs."""
     report = dict(schema_version=1, status="unverifiable", passed=False, scope="symbol-crc-only",
                   symvers=dict(path=str(symvers_path)), module_inputs=[str(p) for p in module_roots],
                   modules=[], references=[], findings=[], provider_conflicts=[],
-                  ignored_non_vmlinux_rows=0)
+                  ignored_non_vmlinux_rows=0, provider_inventory_declared_partial=partial_providers)
     findings = report["findings"]
 
     def finding(kind, code, **fields):
         findings.append(dict(kind=kind, code=code, **fields))
+
+    if partial_providers:
+        finding("unknown", "partial_provider_inventory",
+                detail="Caller declared missing provider inputs; provider absence cannot establish incompatibility")
 
     providers = {}
 
@@ -409,9 +413,11 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--symvers", required=True, help="built kernel Module.symvers (only vmlinux rows provide symbols)")
     ap.add_argument("--modules", action="append", default=[], help="module file or directory; repeat for the full provider set")
+    ap.add_argument("--partial-providers", action="store_true",
+                    help="declare incomplete provider inputs; missing providers remain unknown and the gate cannot pass")
     ap.add_argument("--report", required=True, help="JSON report path")
     args = ap.parse_args(argv)
-    report = check(args.symvers, args.modules)
+    report = check(args.symvers, args.modules, partial_providers=args.partial_providers)
     try:
         path = Path(args.report)
         path.parent.mkdir(parents=True, exist_ok=True)

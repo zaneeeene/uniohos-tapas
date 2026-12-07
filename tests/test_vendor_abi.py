@@ -136,6 +136,21 @@ class VendorAbiTests(unittest.TestCase):
         self.assertEqual(r["exit_code"], 1)
         self.assertIn("missing_provider", self.codes(r))
 
+    def test_partial_inventory_never_passes_or_hides_observed_crc_mismatch(self):
+        self.module("consumer", imports=["kernel_api", "early_provider"],
+                    versions={"kernel_api": 0x202, "early_provider": 0x303})
+        r = abi.check(self.symvers, [self.mods], partial_providers=True)
+        self.assertEqual(r["exit_code"], 2)
+        self.assertTrue(r["provider_inventory_declared_partial"])
+        missing = [f for f in r["findings"] if f["code"] == "missing_provider"]
+        self.assertEqual(len(missing), 1)
+        self.assertEqual(missing[0]["kind"], "unknown")
+        self.symvers.write_text("0x00000101\tmodule_layout\tvmlinux\tEXPORT_SYMBOL\n"
+                                "0x00000203\tkernel_api\tvmlinux\tEXPORT_SYMBOL\n")
+        r = abi.check(self.symvers, [self.mods], partial_providers=True)
+        self.assertEqual(r["exit_code"], 1)
+        self.assertIn("crc_mismatch", self.codes(r))
+
     def test_importer_versions_cannot_provide_another_modules_symbol(self):
         self.module("first", imports=["absent"], versions={"absent": 0x303})
         self.module("second", imports=["absent"], versions={"absent": 0x303})

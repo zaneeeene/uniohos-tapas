@@ -1,0 +1,144 @@
+name: Tapas reference ABI (reuse compiled kernel)
+
+on:
+  workflow_dispatch:
+    inputs:
+      kernel_run_id:
+        description: Completed run of this repository's kernel workflow with compiled artifacts
+        required: true
+        default: '47773862336'
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: tapas-reference-abi-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  reference-abi:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      KERNEL_RUN_ID: ${{ inputs.kernel_run_id }}
+    steps:
+      - name: Check out port source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Verify source run and download its compiled artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          if [[ ! "$KERNEL_RUN_ID" =~ ^[1-9][0-9]*$ ]]; then
+            printf 'kernel_run_id must contain positive decimal digits only.\n' >&2
+            exit 2
+          fi
+          mkdir -p out/reference-abi/source dist/reference-abi
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$KERNEL_RUN_ID" > out/reference-abi/source/run.json
+          python3 - <<'PY'
+          import json, os, pathlib, re
+          run = json.loads(pathlib.Path('out/reference-abi/source/run.json').read_text())
+          if (str(run.get('id')) != os.environ['KERNEL_RUN_ID']
+                  or run.get('status') != 'completed'
+                  or run.get('path') != '.github/workflows/kernel.yml'):
+              raise SystemExit('Expected a completed run of this repository\'s kernel workflow')
+          attempt = run.get('run_attempt')
+          if type(attempt) is not int or attempt < 1:
+              raise SystemExit('Invalid source run attempt')
+          if not re.fullmatch(r'[0-9a-f]{40}', run.get('head_sha', '')):
+              raise SystemExit('Invalid source commit identity')
+          pathlib.Path('dist/reference-abi/reused-kernel-provenance.json').write_text(json.dumps({
+              'status': 'source-run-verified-artifact-not-yet-verified',
+              'repository': os.environ['GITHUB_REPOSITORY'],
+              'run_id': run['id'], 'run_attempt': attempt,
+              'head_sha': run['head_sha'], 'workflow_path': run['path'],
+              'run_url': run['html_url'], 'run_conclusion': run.get('conclusion'),
+          }, indent=2) + '\n')
+          PY
+          # Read only the integer validated above, preserving the artifact's
+          # original run attempt rather than assuming attempt 1.
+          task_attempt=$(python3 -c 'import json; print(json.load(open("out/reference-abi/source/run.json"))["run_attempt"])')
+          gh run download "$KERNEL_RUN_ID" --repo "$GITHUB_REPOSITORY" \
+            --name "tapas-5.15-baseline-$KERNEL_RUN_ID-$task_attempt" \
+            --dir out/reference-abi/source/kernel-artifact
+
+      - name: Verify artifact checksums, source lock and compile stage
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, pathlib, re
+          artifact = pathlib.Path('out/reference-abi/source/kernel-artifact')
+          provenance_path = pathlib.Path('dist/reference-abi/reused-kernel-provenance.json')
+          provenance = json.loads(provenance_path.read_text())
+          try:
+              expected = {'Image', 'Module.symvers', 'System.map', 'kernel.config', 'built-modules.tar.xz'}
+              seen = set()
+              manifest = artifact / 'SHA256SUMS'
+              if manifest.is_symlink() or not manifest.is_file():
+                  raise ValueError('Missing regular SHA256SUMS')
+              for line in manifest.read_text(encoding='ascii').splitlines():
+                  match = re.fullmatch(r'([0-9a-f]{64})  ([A-Za-z0-9_.-]+)', line)
+                  if not match or match[2] not in expected or match[2] in seen:
+                      raise ValueError('Unexpected or duplicate SHA256SUMS member')
+                  name = match[2]
+                  member = artifact / name
+                  if member.is_symlink() or not member.is_file():
+                      raise ValueError(f'Not a regular artifact member: {name}')
+                  digest = hashlib.sha256()
+                  with member.open('rb') as stream:
+                      while chunk := stream.read(1024 * 1024):
+                          digest.update(chunk)
+                  if digest.hexdigest() != match[1]:
+                      raise ValueError(f'Checksum mismatch: {name}')
+                  seen.add(name)
+              if seen != expected:
+                  raise ValueError('Incomplete SHA256SUMS')
+              lock = artifact / 'sources.lock.json'
+              result_path = artifact / 'build-result.json'
+              if any(p.is_symlink() or not p.is_file() for p in (lock, result_path)):
+                  raise ValueError('Missing regular source lock or build-result')
+              if lock.read_bytes() != pathlib.Path('sources.lock.json').read_bytes():
+                  raise ValueError('Artifact sources.lock.json differs from current locked inputs')
+              result = json.loads(result_path.read_text())
+              if (result.get('kind') != 'android13-5.15-kernel-baseline'
+                      or result.get('mode') != 'build'
+                      or result.get('last_stage') not in ('vendor-abi', 'complete')):
+                  raise ValueError('Artifact does not establish a completed Image/modules compile')
+              provenance.update(status='artifact-verified',
+                  artifact_name=f"tapas-5.15-baseline-{provenance['run_id']}-{provenance['run_attempt']}",
+                  source_lock_sha256=hashlib.sha256(lock.read_bytes()).hexdigest(),
+                  verified_sha256_members=sorted(seen), build_result=result,
+                  limitations=['Reuses the original compiled kernel; does not rebuild current sources.',
+                               'No phone boot or current-phone module equivalence is established.'])
+          except (OSError, ValueError) as exc:
+              provenance.update(status='artifact-unverifiable', error=str(exc))
+              provenance_path.write_text(json.dumps(provenance, indent=2) + '\n')
+              raise SystemExit(f'Kernel artifact verification failed: {exc}')
+          provenance_path.write_text(json.dumps(provenance, indent=2) + '\n')
+          PY
+
+      - name: Fetch only locked public module references
+        run: python3 scripts/fetch_sources.py modules
+
+      - name: Select normal module references and check their symbol CRCs
+        run: |
+          bash scripts/check_reference_abi.sh \
+            out/reference-abi/source/kernel-artifact/Module.symvers dist/reference-abi
+
+      - name: Retain ABI diagnostics only
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: tapas-reference-abi-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            dist/reference-abi/reused-kernel-provenance.json
+            dist/reference-abi/reference-module-selection.json
+            dist/reference-abi/vendor-abi.json
+            dist/reference-abi/reference-abi-result.json
+          if-no-files-found: warn
+          retention-days: 1
+          compression-level: 6

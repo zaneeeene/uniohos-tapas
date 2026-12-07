@@ -106,7 +106,6 @@ for task_required in CONFIG_LTO_CLANG_THIN=y CONFIG_CFI_CLANG=y CONFIG_MODVERSIO
         exit 2
     fi
 done
-make -s -C "$task_kernel" O="$task_out" kernelrelease > "$task_dist/kernel.release"
 if [[ "$task_mode" == configure ]]; then
     task_stage=configured
     exit 0
@@ -114,6 +113,9 @@ fi
 
 task_stage=compile
 make -C "$task_kernel" O="$task_out" -j"$task_jobs" Image modules
+# Read the generated release after the build refreshes auto.conf; querying
+# kernelrelease before prepare can return the old gki_defconfig local version.
+cp "$task_out/include/config/kernel.release" "$task_dist/kernel.release"
 cp "$task_out/arch/arm64/boot/Image" "$task_dist/"
 cp "$task_out/Module.symvers" "$task_out/System.map" "$task_dist/"
 task_stage=install-built-modules
@@ -125,22 +127,6 @@ tar -C "$task_out/installed" --exclude=build --exclude=source -cJf "$task_dist/b
     sha256sum Image Module.symvers System.map kernel.config built-modules.tar.xz > SHA256SUMS
 )
 
-task_stage=reference-module-selection
-python3 scripts/select_reference_modules.py \
-    --root "$task_modules" \
-    --paths "$task_out/reference-modules.txt" \
-    --report "$task_dist/reference-module-selection.json"
 task_stage=vendor-abi
-python3 - "$task_out/Module.symvers" "$task_dist/reference-module-selection.json" "$task_dist/vendor-abi.json" <<'PY'
-import json, pathlib, sys
-sys.path.insert(0, 'scripts')
-from check_vendor_abi import main
-selection = json.loads(pathlib.Path(sys.argv[2]).read_text())
-if selection.get('status') != 'selected' or not selection.get('selected'):
-    raise SystemExit('No complete reference module selection')
-args = ['--symvers', sys.argv[1], '--report', sys.argv[3]]
-for entry in selection['selected']:
-    args.extend(['--modules', entry['path']])
-raise SystemExit(main(args))
-PY
+bash scripts/check_reference_abi.sh "$task_out/Module.symvers" "$task_dist"
 task_stage=complete

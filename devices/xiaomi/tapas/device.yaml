@@ -27,12 +27,20 @@ engineering_stage: "stage-0"
 port_status:
   stage0_not_booted: true
   stage0_exit_criteria_met: false
-  kernel_compiled: false
+  # Android baseline compile only; this does not establish UniOHOS integration.
+  kernel_compiled: true
   kernel_vendor_abi_verified: false
   system_userspace_available: false
   openharmony_integration_applied: false
   device_runtime_verified: false
   flashable_artifact_available: false
+
+baseline_build:
+  workflow_run: "https://github.com/zaneeeene/uniohos-tapas/actions/runs/47773862336"
+  recipe_commit: "8443d39e45d8d8a4a8488cefd365d9f586c84318"
+  observed_image_release: "5.15.202+"
+  image_sha256: "f027be64f9d5c936356723efdef63b26359f3b9aa6423a0d8d2f8ebe7251357d"
+  compatibility_verdict: "unverifiable"
 
 bootloader:
   official_unlock_required: true
